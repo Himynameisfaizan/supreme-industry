@@ -1,401 +1,139 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) session_start();
-include_once 'config/connect.php';
+require_once __DIR__ . '/includes/functions.php';
 
-$db_ready = isset($conn) && !$conn->connect_error;
-$req_slug = trim((string)($_GET['slug'] ?? ''));
+$slug = trim((string)($_GET['slug'] ?? ''));
+$cp = $slug !== '' ? q1("SELECT * FROM custom_pages WHERE slug_url=? AND status=1 LIMIT 1", 's', [$slug]) : null;
+if (!$cp) http_response_code(404);
 
-$pageData = null;
-if ($db_ready && $req_slug !== '') {
-    $s = $conn->real_escape_string($req_slug);
-    $res = @$conn->query("SELECT * FROM custom_pages WHERE slug_url = '$s' AND status = 1 LIMIT 1");
-    if ($res) $pageData = $res->fetch_assoc();
+$title = $bc = '';
+if ($cp) {
+    $title = trim((string)$cp['page_title']) ?: 'Our Presence';
+    $bc    = trim((string)$cp['breadcrumb_title']) ?: $title;
+    $self  = $site . 'page.php?slug=' . rawurlencode($cp['slug_url']);
 }
 
-$https_cp = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? '') == 443);
-$base_cp  = ($https_cp ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(dirname($_SERVER['PHP_SELF']), '/\\') . '/';
+// Enquiry form -> inquiries table
+$v = ['name' => '', 'email' => '', 'phone' => '', 'message' => ''];
+$err = '';
+if ($cp && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    foreach ($v as $k => $_) $v[$k] = trim((string)($_POST[$k] ?? ''));
+    $ph = mobile10($v['phone']);
+    if (!empty($_POST['website']))                          { flash('success', 'Thank you! We will contact you shortly.'); header('Location: ' . $self); exit; } // honeypot
+    elseif (!csrf_ok())                                     $err = 'Session expired. Please reload the page and try again.';
+    elseif (mb_strlen($v['name']) < 2)                      $err = 'Please enter your name.';
+    elseif (!filter_var($v['email'], FILTER_VALIDATE_EMAIL)) $err = 'Please enter a valid email address.';
+    elseif (!$ph)                                           $err = 'Please enter a valid 10-digit mobile number.';
+    elseif (!rate_ok('cpage'))                              $err = 'Please wait a few seconds before sending again.';
+    elseif (run("INSERT INTO inquiries (name, email, phone, subject, message, status) VALUES (?,?,?,?,?,0)", 'sssssi',
+        [mb_substr($v['name'], 0, 255), mb_substr($v['email'], 0, 255), $ph, mb_substr('Enquiry: ' . $bc, 0, 255),
+         mb_substr($v['message'] ?: 'I am interested in: ' . $title, 0, 3000), 0])) {
+        flash('success', 'Thank you! Your enquiry has been received and our team will contact you shortly.');
+        header('Location: ' . $self); exit;
+    } else $err = 'Something went wrong. Please try again or call us directly.';
+}
 
-// Set Location Directory filename (change to 'locations.php' if your file is named locations.php)
-$loc_dir_file = file_exists(__DIR__ . '/locations.php') ? 'locations.php' : 'location.php';
-
-if ($pageData) {
-    $cp_id    = (int)$pageData['id'];
-    $cp_title = trim((string)($pageData['page_title'] ?? 'Wholesale Spice Supply'));
-    $cp_bc    = trim((string)($pageData['breadcrumb_title'] ?? '')) ?: $cp_title;
-    $cp_slug  = trim((string)($pageData['slug_url'] ?? ''));
-
-    $canonical_url = $base_cp . 'page.php?slug=' . urlencode($cp_slug);
-
-    $meta_title = !empty($pageData['meta_title'])
-        ? trim((string)$pageData['meta_title'])
-        : ($cp_title . ' | AMSB GLOBAL');
-
-    $plain_body = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string)($pageData['content'] ?? '')))));
-    $meta_desc  = !empty($pageData['meta_desc'])
-        ? trim((string)$pageData['meta_desc'])
-        : ($plain_body ? mb_strimwidth($plain_body, 0, 155, '...') : ($cp_title . ' — Pure bulk Red Chilli Powder & Turmeric Powder wholesale supply by AMSB GLOBAL, Wankaner, Morbi.'));
-
-    $meta_key = !empty($pageData['meta_key'])
-        ? trim((string)$pageData['meta_key'])
-        : ($cp_title . ', AMSB Global, wholesale red chilli powder, turmeric powder bulk supplier Gujarat');
-
-    // Smart Schema Logic (Supports both raw JSON & full <script> tag from Admin Panel)
-    $raw_schema = trim((string)($pageData['schema_markup'] ?? ''));
-    if ($raw_schema !== '' && stripos($raw_schema, 'bhagirathenterprises') === false) {
-        if (stripos($raw_schema, '<script') === false) {
-            $schema = "<script type=\"application/ld+json\">\n" . $raw_schema . "\n</script>";
-        } else {
-            $schema = $raw_schema;
-        }
-    } else {
-        $auto_schema = [
-            '@context' => 'https://schema.org',
-            '@graph' => [
-                [
-                    '@type' => 'WebPage',
-                    '@id' => $canonical_url . '#webpage',
-                    'url' => $canonical_url,
-                    'name' => $cp_title,
-                    'description' => $meta_desc,
-                    'inLanguage' => 'en-IN',
-                    'isPartOf' => ['@id' => $base_cp . '#website']
-                ],
-                [
-                    '@type' => 'BreadcrumbList',
-                    '@id' => $canonical_url . '#breadcrumb',
-                    'itemListElement' => [
-                        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $base_cp],
-                        ['@type' => 'ListItem', 'position' => 2, 'name' => 'Locations', 'item' => $base_cp . $loc_dir_file],
-                        ['@type' => 'ListItem', 'position' => 3, 'name' => $cp_bc, 'item' => $canonical_url]
-                    ]
-                ]
-            ]
-        ];
-        $schema = '<script type="application/ld+json">' . json_encode($auto_schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '</script>';
-    }
+// SEO: page ka apna meta + schema (raw JSON ya poora <script> tag dono chalte hain); schema na ho to auto
+if ($cp) {
+    $url  = CANONICAL_BASE . '/page.php?slug=' . rawurlencode($cp['slug_url']);
+    $desc = trim((string)$cp['meta_desc']) ?: plain($cp['content'], 155);
+    $auto = json_encode(['@context' => 'https://schema.org', '@graph' => [
+        ['@type' => 'WebPage', '@id' => $url . '#webpage', 'url' => $url, 'name' => $title, 'description' => $desc, 'inLanguage' => 'en-IN',
+         'isPartOf' => ['@type' => 'WebSite', 'name' => 'Supreme Industry', 'url' => CANONICAL_BASE . '/']],
+        ['@type' => 'BreadcrumbList', 'itemListElement' => [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => CANONICAL_BASE . '/'],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Our Presence', 'item' => CANONICAL_BASE . '/location.php'],
+            ['@type' => 'ListItem', 'position' => 3, 'name' => $bc, 'item' => $url]]],
+    ]], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+    $seo = ['title' => trim((string)$cp['meta_title']) ?: $title . ' | Supreme Industry', 'desc' => $desc,
+            'key' => trim((string)$cp['meta_key']) ?: $title . ', Supreme Industry, PUF panels, prefabricated buildings',
+            'schema' => clean_schema($cp['schema_markup']) ?: $auto, 'path' => 'page.php?slug=' . rawurlencode($cp['slug_url'])];
 } else {
-    http_response_code(404);
-    $meta_title    = 'Page Not Found | AMSB GLOBAL';
-    $meta_desc     = 'Requested page could not be found. Explore all AMSB GLOBAL supply locations and wholesale spices.';
-    $canonical_url = $base_cp . $loc_dir_file;
+    $seo = ['title' => 'Page Not Found | Supreme Industry', 'desc' => '', 'key' => '', 'schema' => '', 'path' => 'location.php', 'robots' => 'noindex, nofollow'];
 }
+require_once __DIR__ . '/includes/header.php';
 
-include_once 'includes/header.php';
+$others = $cp ? q("SELECT page_title, breadcrumb_title, slug_url, meta_desc, LEFT(content, 800) AS excerpt FROM custom_pages
+                   WHERE status=1 AND slug_url<>'' AND id<>? ORDER BY id DESC LIMIT 3", 'i', [(int)$cp['id']]) : [];
+banner($cp ? $title : 'Page Not Found', $cp ? [['Our Presence', $site . 'location.php'], $bc] : [['Our Presence', $site . 'location.php']]);
+$su = rawurlencode($canonical); $sn = rawurlencode($title);
 ?>
+<style>
+.lgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:26px}
+.lcard{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-top:3px solid var(--amber);padding:24px 22px;transition:transform .35s var(--ease),box-shadow .35s}
+.lcard:hover{transform:translateY(-5px);box-shadow:0 12px 26px rgba(0,0,0,.1)}
+.lico{width:44px;height:44px;border-radius:50%;background:var(--amber);display:grid;place-items:center;margin-bottom:6px}
+.lcard h3{font-size:18px;font-weight:500;line-height:1.3;transition:color .25s}.lcard:hover h3{color:var(--amber-d)}
+.lcard p{font-size:13.5px;color:var(--muted)}
+.pd .rich h2[id]{scroll-margin-top:90px}.tw{overflow-x:auto;margin:14px 0}.tw table{width:100%;border-collapse:collapse}
+@media(max-width:1024px){.lgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.lgrid{grid-template-columns:1fr}}
+</style>
+<main>
+<?php if (!$cp): ?>
+<section class="wrap sec"><h2>Page not found</h2><p style="margin:10px 0 16px">The page you requested is not available. Explore the places and services we cover.</p>
+  <a class="btn" href="<?= e($site) ?>location.php">OUR PRESENCE <span>→</span></a></section>
+<?php else: ?>
+<section class="wrap pd">
+  <article class="rv">
+    <div class="rich" id="pageContent"><?= fix_rich($cp['content']) ?></div>
+    <div class="share"><b>Social Share:</b>
+      <a href="https://www.facebook.com/sharer/sharer.php?u=<?= $su ?>" target="_blank" rel="noopener" aria-label="Share on Facebook">f</a>
+      <a href="https://twitter.com/intent/tweet?url=<?= $su ?>&amp;text=<?= $sn ?>" target="_blank" rel="noopener" aria-label="Share on X">X</a>
+      <a href="https://www.linkedin.com/sharing/share-offsite/?url=<?= $su ?>" target="_blank" rel="noopener" aria-label="Share on LinkedIn">in</a>
+      <a href="https://wa.me/?text=<?= $sn . '%20' . $su ?>" target="_blank" rel="noopener" aria-label="Share on WhatsApp">wa</a>
+    </div>
+  </article>
 
-<!-- Reading Progress Bar -->
-<div class="read-progress" id="readProgress" aria-hidden="true"></div>
+  <aside class="aside rv">
+    <div class="sbox" id="tocBox" style="display:none"><h3>Quick Page Sections</h3><ul class="pnav" id="tocList"></ul></div>
+    <form class="cform" method="post" action="<?= e($self) ?>" novalidate>
+      <h2>Get In Touch</h2><p>Share your requirement and our team will get back to you.</p>
+      <?= flash_html() ?>
+      <?php if ($err): ?><div class="flash error" role="alert"><?= e($err) ?></div><?php endif; ?>
+      <input type="hidden" name="csrf" value="<?= csrf() ?>">
+      <div class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="fgrid" style="grid-template-columns:1fr">
+        <div><label for="cp-name">Your Name*</label><input id="cp-name" name="name" value="<?= e($v['name']) ?>" maxlength="255" required autocomplete="name"></div>
+        <div><label for="cp-email">Email*</label><input id="cp-email" type="email" name="email" value="<?= e($v['email']) ?>" maxlength="255" required autocomplete="email"></div>
+        <div><label for="cp-phone">Mobile Number*</label><input id="cp-phone" type="tel" name="phone" value="<?= e($v['phone']) ?>" maxlength="14" required autocomplete="tel"></div>
+        <div><label for="cp-msg">Message</label><textarea id="cp-msg" name="message" maxlength="3000" style="min-height:90px"><?= e($v['message']) ?></textarea></div>
+      </div>
+      <button class="btn" type="submit">SEND ENQUIRY <span>→</span></button>
+    </form>
+  </aside>
+</section>
 
-<main id="main" class="custom-single-page">
-
-<?php if (!$pageData): ?>
-    <section class="sec">
-        <div class="wrap">
-            <div class="empty-box">
-                <i class="fa-solid fa-map-pin"></i>
-                <h2>Page Not Found</h2>
-                <p>The location or information page you requested is not available. Browse all active AMSB GLOBAL supply locations or our wholesale spice catalogue.</p>
-                <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
-                    <a href="<?= e($loc_dir_file) ?>" class="btn">All Supply Locations</a>
-                    <a href="products.php" class="btn o d">Browse Spices</a>
-                </div>
-            </div>
-        </div>
-    </section>
-<?php else:
-    // Fetch Other Custom Pages (Dynamic)
-    $otherPages = q("SELECT id, page_title, breadcrumb_title, slug_url, meta_desc
-                     FROM custom_pages
-                     WHERE status = 1 AND slug_url <> '' AND id != $cp_id
-                     ORDER BY id DESC
-                     LIMIT 6");
-
-    // Fetch Recent Blogs for Sidebar (Dynamic)
-    $recentBlogs = q("SELECT blog_id, title, slug, image, created_at
-                      FROM blogs
-                      WHERE status = 1
-                      ORDER BY created_at DESC, blog_id DESC
-                      LIMIT 3");
-?>
-
-    <!-- 1. SOFT LIGHT BLUE CUSTOM PAGE HERO -->
-    <section class="bd-hero">
-        <div class="wrap bd-hero-inner">
-            <nav class="bc" aria-label="Breadcrumb">
-                <a href="./"><i class="fa-solid fa-house"></i> Home</a>
-                <span>/</span>
-                <a href="<?= e($loc_dir_file) ?>">Locations</a>
-                <span>/</span>
-                <span class="curr"><?= e(mb_strimwidth($cp_bc, 0, 55, '...')) ?></span>
-            </nav>
-
-            <div class="hero-badges">
-                <span class="pill-primary"><i class="fa-solid fa-location-dot"></i> Wholesale Supply Page</span>
-                <span class="pill-secondary"><i class="fa-solid fa-file-invoice"></i> GST &amp; E-Way Bill Dispatch</span>
-            </div>
-
-            <h1><?= e($cp_title) ?></h1>
-
-            <div class="bd-meta-bar">
-                <div class="bd-meta-items">
-                    <span><i class="fa-solid fa-building"></i> <strong>AMSB GLOBAL</strong> — Wankaner, Morbi (Gujarat)</span>
-                    <span><i class="fa-solid fa-phone"></i> <a href="tel:+<?= e($tel) ?>"><?= e($disp_phone) ?> (<?= e($brand['founder']) ?>)</a></span>
-                </div>
-                <div class="bd-share">
-                    <span>Share:</span>
-                    <a href="https://wa.me/?text=<?= urlencode($cp_title . ' - ' . $canonical_url) ?>" target="_blank" rel="noopener" title="Share on WhatsApp" class="sh-wa"><i class="fa-brands fa-whatsapp"></i></a>
-                    <a href="https://www.linkedin.com/sharing/share-offsite/?url=<?= urlencode($canonical_url) ?>" target="_blank" rel="noopener" title="Share on LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
-                    <a href="https://www.facebook.com/sharer/sharer.php?u=<?= urlencode($canonical_url) ?>" target="_blank" rel="noopener" title="Share on Facebook"><i class="fa-brands fa-facebook-f"></i></a>
-                    <button type="button" id="copyLinkBtn" title="Copy Page Link"><i class="fa-solid fa-link"></i></button>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- 2. QUICK TRADE ASSURANCE STRIP -->
-    <section class="pd-trust-strip">
-        <div class="wrap pd-ts-grid">
-            <div class="pd-ts-item"><i class="fa-solid fa-pepper-hot"></i> <span>Pure Red Chilli &amp; Turmeric Powder</span></div>
-            <div class="pd-ts-item"><i class="fa-solid fa-vial-circle-check"></i> <span>Courier Sample Before Bulk Order</span></div>
-            <div class="pd-ts-item"><i class="fa-solid fa-boxes-packing"></i> <span>5 / 10 / 25 / 50 KG Lined Bags</span></div>
-            <div class="pd-ts-item"><i class="fa-solid fa-truck-fast"></i> <span>Direct Transport From Wankaner</span></div>
-        </div>
-    </section>
-
-    <!-- 3. MAIN 2-COLUMN CONTENT + STICKY TRADE SIDEBAR -->
-    <section class="sec bd-body-sec">
-        <div class="wrap bd-grid">
-
-            <!-- Left Main Column (Always visible, no reveal opacity trap) -->
-            <article class="bd-main">
-                <div class="bd-content-card cp-content-card">
-                    <div class="dyn-richtext bd-prose" id="pageContent">
-                        <?= $pageData['content'] ?>
-                    </div>
-                </div>
-
-                <!-- Direct Wholesale Trade Desk Trust Card -->
-                <div class="bd-author-box" data-reveal>
-                    <div class="bda-ico"><i class="fa-solid fa-handshake"></i></div>
-                    <div class="bda-info">
-                        <span class="bda-tag">Direct Mill &amp; Trade Pricing • Zero Middlemen</span>
-                        <h3>Source Pure Bulk Spices Directly From AMSB GLOBAL</h3>
-                        <p>Connect directly with <strong><?= e($brand['founder']) ?></strong> in Wankaner, Morbi (Gujarat - 363621) for daily wholesale rates, courier sample verification, and Pan-India GST + E-Way bill dispatch.</p>
-                        <div class="bda-links">
-                            <a href="contact.php?product=<?= urlencode($cp_bc) ?>" class="btn"><i class="fa-solid fa-file-invoice-dollar"></i> Request Bulk Quotation</a>
-                            <a href="https://wa.me/<?= e($wa) ?>?text=<?= urlencode('Hello Mahir Bhai (AMSB GLOBAL), I checked your page "' . $cp_title . '" and want today’s bulk spice rates.') ?>" target="_blank" rel="noopener" class="btn wa-btn"><i class="fa-brands fa-whatsapp"></i> WhatsApp <?= e($disp_phone) ?></a>
-                        </div>
-                    </div>
-                </div>
-            </article>
-
-            <!-- Right Sticky Sidebar -->
-            <aside class="bd-sidebar">
-                <!-- Auto Table of Contents (JS populates if H2 headings exist) -->
-                <div class="sb-card toc-card" id="tocCard" style="display:none;">
-                    <h4><i class="fa-solid fa-list-ul"></i> Quick Page Sections</h4>
-                    <ul class="toc-list" id="tocList"></ul>
-                </div>
-
-                <!-- Direct Bulk Rate Inquiry Form -->
-                <div class="sb-card sb-rfq-card">
-                    <span class="sb-pill">Fast Written Quote</span>
-                    <h4>Get Today’s Bulk Rate</h4>
-                    <p>Share your required spice grade, bag weight &amp; city for direct pricing from Wankaner.</p>
-                    <form class="sb-form" action="contact.php" method="POST">
-                        <input type="hidden" name="subject" value="<?= e($cp_bc) ?>">
-                        <input name="name" placeholder="Your Name *" required>
-                        <input name="company" placeholder="Firm / Shop Name *" required>
-                        <input type="tel" name="phone" placeholder="Mobile / WhatsApp *" required>
-                        <input type="email" name="email" placeholder="Business Email *" required>
-                        <select name="quantity">
-                            <option>Trial Bulk (200 kg – 500 kg)</option>
-                            <option>1 MT – 5 MT</option>
-                            <option>Part / Full Truck Load (5–25 MT)</option>
-                            <option>Monthly Supply Contract</option>
-                        </select>
-                        <textarea name="message" rows="2" placeholder="Required spice, bag size & delivery city *" required></textarea>
-                        <button type="submit" class="btn full-btn"><i class="fa-solid fa-paper-plane"></i> Request Bulk Rate</button>
-                    </form>
-                </div>
-
-                <!-- Dynamic Wholesale Categories -->
-                <?php if (!empty($nav_cats)): ?>
-                <div class="sb-card">
-                    <h4><i class="fa-solid fa-layer-group"></i> Wholesale Categories</h4>
-                    <ul class="sb-cat-list">
-                        <?php foreach ($nav_cats as $cslug => $cd): ?>
-                        <li>
-                            <a href="category.php?slug=<?= urlencode($cslug) ?>">
-                                <span><?= e($cd['name']) ?></span>
-                                <i class="fa-solid fa-chevron-right"></i>
-                            </a>
-                        </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-                <?php endif; ?>
-
-                <!-- Recent Trade Guides (Dynamic from blogs) -->
-                <?php if ($recentBlogs): ?>
-                <div class="sb-card">
-                    <h4><i class="fa-regular fa-newspaper"></i> Recent Trade Guides</h4>
-                    <div class="sb-recent-list">
-                        <?php foreach ($recentBlogs as $rb):
-                            $rbu = !empty($rb['slug']) ? 'blog-details.php?slug=' . urlencode($rb['slug']) : 'blog-details.php?id=' . (int)$rb['blog_id'];
-                            $rbi = img($rb['image'] ?? '', 'blogs', un('photo-1596040033229-a9821ebd058d', 300));
-                        ?>
-                        <a class="sb-rec-item" href="<?= e($rbu) ?>">
-                            <img src="<?= e($rbi) ?>" alt="<?= e($rb['title']) ?>" loading="lazy">
-                            <div>
-                                <strong><?= e(mb_strimwidth(txt($rb['title']), 0, 60, '...')) ?></strong>
-                                <small><?= e(date('d M Y', strtotime($rb['created_at'] ?: 'now'))) ?></small>
-                            </div>
-                        </a>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <!-- Direct Founder Contact Card -->
-                <div class="pd-desk-card">
-                    <div class="pdd-top">
-                        <div class="pdd-ico"><i class="fa-solid fa-user-tie"></i></div>
-                        <div>
-                            <small>Direct Trade Support</small>
-                            <h4><?= e($brand['founder']) ?></h4>
-                            <span>AMSB GLOBAL • Wankaner, Morbi</span>
-                        </div>
-                    </div>
-                    <p>Call or WhatsApp for today’s wholesale rate sheet, courier samples, or live stock inspection.</p>
-                    <div class="pdd-links">
-                        <a href="tel:+<?= e($tel) ?>"><i class="fa-solid fa-phone"></i> <?= e($disp_phone) ?></a>
-                        <a href="mailto:<?= e($mail) ?>"><i class="fa-regular fa-envelope"></i> <?= e($mail) ?></a>
-                    </div>
-                </div>
-            </aside>
-
-        </div>
-    </section>
-
-    <!-- 4. OTHER SUPPLY LOCATIONS / CUSTOM PAGES (DYNAMIC) -->
-    <?php if ($otherPages): ?>
-    <section class="sec alt">
-        <div class="wrap">
-            <div class="bh" data-reveal>
-                <div class="sh">
-                    <span class="hi">Explore More Trade Pages</span>
-                    <h2>Other Supply Locations &amp; Information Pages</h2>
-                </div>
-                <a href="<?= e($loc_dir_file) ?>" class="btn o d">View All Locations</a>
-            </div>
-
-            <div class="loc-grid">
-                <?php foreach (array_slice($otherPages, 0, 3) as $idx => $op):
-                    $otitle = trim((string)($op['breadcrumb_title'] ?? '')) ?: trim((string)($op['page_title'] ?? 'Explore Page'));
-                    $odesc  = txt($op['meta_desc'] ?? '', 130) ?: 'Direct wholesale bulk supply of pure Red Chilli Powder and Turmeric Powder from AMSB GLOBAL.';
-                    $ourl   = 'page.php?slug=' . rawurlencode((string)$op['slug_url']);
-                ?>
-                <article class="loc-card <?= $idx % 2 === 0 ? 'loc-gold' : 'loc-cyan' ?>" data-reveal>
-                    <div class="loc-card-top">
-                        <div class="loc-ico"><i class="fa-solid fa-location-dot"></i></div>
-                        <span class="loc-tag">Supply Location</span>
-                    </div>
-                    <h3><a href="<?= e($ourl) ?>"><?= e($otitle) ?></a></h3>
-                    <p><?= e($odesc) ?></p>
-                    <div class="loc-card-foot">
-                        <span class="loc-brand"><i class="fa-solid fa-shield-halved"></i> AMSB GLOBAL</span>
-                        <a class="loc-btn" href="<?= e($ourl) ?>">View Details <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
-                </article>
-                <?php endforeach; ?>
-            </div>
-        </div>
-    </section>
-    <?php endif; ?>
-
+<?php if ($others): ?>
+<section class="wrap sec rv">
+  <h2 class="h-c h-ico-c">More From Our Presence</h2>
+  <div class="lgrid">
+    <?php foreach ($others as $p):
+        $t = trim((string)$p['breadcrumb_title']) ?: trim((string)$p['page_title']) ?: 'Supply Location';
+        $d = trim((string)$p['meta_desc']) ?: plain($p['excerpt'], 140);
+        $d = $d !== '' ? plain($d, 140) : 'PUF insulated panels and prefabricated building solutions from Supreme Industry.'; ?>
+      <a class="lcard" href="<?= e($site) ?>page.php?slug=<?= e(rawurlencode($p['slug_url'])) ?>">
+        <span class="lico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="#fff"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.500A2.500 2.500 0 1 1 12 6.500a2.500 2.500 0 0 1 0 5z"/></svg></span>
+        <h3><?= e($t) ?></h3><p><?= e($d) ?></p><span class="more">VIEW DETAILS →</span>
+      </a>
+    <?php endforeach; ?>
+  </div>
+  <p class="h-c" style="margin-top:26px"><a class="btn" href="<?= e($site) ?>location.php">VIEW ALL <span>→</span></a></p>
+</section>
 <?php endif; ?>
-
-</main>
-
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    // 1. Scroll Reveal (safe threshold: 0)
-    const revealEls = document.querySelectorAll('[data-reveal]');
-    if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver((entries, obs) => {
-            entries.forEach(en => {
-                if (en.isIntersecting) { en.target.classList.add('is-visible'); obs.unobserve(en.target); }
-            });
-        }, { threshold: 0, rootMargin: '0px 0px -10px 0px' });
-        revealEls.forEach(el => io.observe(el));
-    } else {
-        revealEls.forEach(el => el.classList.add('is-visible'));
-    }
-
-    // 2. Reading Progress Bar
-    const bar = document.getElementById('readProgress');
-    if (bar) {
-        window.addEventListener('scroll', () => {
-            const h = document.documentElement;
-            const max = h.scrollHeight - h.clientHeight;
-            bar.style.width = (max > 0 ? Math.min(100, (h.scrollTop / max) * 100) : 0) + '%';
-        }, { passive: true });
-    }
-
-    // 3. Auto Table of Contents & Responsive Tables inside Custom Page Content
-    const prose   = document.getElementById('pageContent');
-    const tocCard = document.getElementById('tocCard');
-    const tocList = document.getElementById('tocList');
-    if (prose) {
-        prose.querySelectorAll('table').forEach(tbl => {
-            const wrap = document.createElement('div');
-            wrap.className = 'prose-table-wrap';
-            tbl.parentNode.insertBefore(wrap, tbl);
-            wrap.appendChild(tbl);
-        });
-
-        const h2s = prose.querySelectorAll('h2');
-        if (h2s.length >= 2 && tocCard && tocList) {
-            h2s.forEach((h, i) => {
-                const text = h.textContent.trim();
-                if (!text) return;
-                const id = 'cp-sec-' + (i + 1);
-                h.id = id;
-                const li = document.createElement('li');
-                const a  = document.createElement('a');
-                a.href = '#' + id;
-                a.textContent = text;
-                li.appendChild(a);
-                tocList.appendChild(li);
-            });
-            if (tocList.children.length > 0) tocCard.style.display = 'block';
-        }
-    }
-
-    // 4. Copy Link Button
-    const copyBtn = document.getElementById('copyLinkBtn');
-    if (copyBtn) {
-        copyBtn.addEventListener('click', () => {
-            navigator.clipboard && navigator.clipboard.writeText(window.location.href).then(() => {
-                copyBtn.innerHTML = '<i class="fa-solid fa-check"></i>';
-                setTimeout(() => { copyBtn.innerHTML = '<i class="fa-solid fa-link"></i>'; }, 1800);
-            });
-        });
-    }
-
-    // 5. Mobile Menu Toggle
-    const tg = document.querySelector('.tg');
-    const nav = document.getElementById('nav');
-    if (tg && nav && !tg.dataset.bound) {
-        tg.dataset.bound = '1';
-        tg.addEventListener('click', () => {
-            const exp = tg.getAttribute('aria-expanded') === 'true';
-            tg.setAttribute('aria-expanded', String(!exp));
-            nav.classList.toggle('open');
-        });
-    }
-});
+(function () {   // tables responsive + h2 se auto "Quick Page Sections"
+  var box = document.getElementById('pageContent'); if (!box) return;
+  [].slice.call(box.querySelectorAll('table')).forEach(function (t) { var w = document.createElement('div'); w.className = 'tw'; t.parentNode.insertBefore(w, t); w.appendChild(t); });
+  var hs = box.querySelectorAll('h2'), list = document.getElementById('tocList');
+  if (hs.length < 2) return;
+  [].slice.call(hs).forEach(function (h, i) {
+    var txt = h.textContent.trim(); if (!txt) return;
+    h.id = 'cp-sec-' + (i + 1);
+    var li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + h.id; a.textContent = txt; li.appendChild(a); list.appendChild(li);
+  });
+  if (list.children.length) document.getElementById('tocBox').style.display = 'block';
+})();
 </script>
-
-<?php include 'includes/footer.php'; ?>
+<?php endif; ?>
+</main>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>
