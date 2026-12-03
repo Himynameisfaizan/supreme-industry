@@ -1,16 +1,17 @@
-# robots.txt for AMSB GLOBAL (Wankaner, Morbi, Gujarat)
+# robots.txt for Supreme Industry (https://www.supremeindustry.in)
 
 User-agent: *
 Disallow: /admin/
 Disallow: /config/
 Disallow: /includes/
+Disallow: /database/
 Disallow: /404.php
-Disallow: /newsletter-process.php
-Disallow: /inquiry-process.php
+Disallow: /sitemap.php
 
 Allow: /
 Allow: /assets/
-Allow: /uploads/
+# Images admin folder ke andar hain - inko Google ko crawl karne dena hai (Allow, Disallow: /admin/ se zyada specific hai)
+Allow: /admin/uploads/
+Allow: /admin/assets/img/
 
-# Live deploy karte waqt domain ko apne actual live domain (www ke sath ya bina) se replace kar dena
-Sitemap: https://www.amsbglobal.com/sitemap.xml
+Sitemap: https://www.supremeindustry.in/sitemap.xml
