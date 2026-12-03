@@ -8,7 +8,27 @@ $gal     = q("SELECT image_name, image_path FROM gallery ORDER BY ID DESC LIMIT 
 $certs   = q("SELECT title, image FROM certificates WHERE status=1 AND title NOT LIKE '%fssai%' ORDER BY cert_id DESC LIMIT 12");
 $tests   = q("SELECT name, designation, client_company, message, project_name FROM testimonials WHERE status=1 ORDER BY display_order, test_id DESC LIMIT 9");
 $blogs   = q("SELECT title, slug, image, description, created_at FROM blogs WHERE status=1 ORDER BY blog_id DESC LIMIT 3");
-$g = fn($i) => isset($gal[$i]) ? img('', $gal[$i]['image_path']) : 'assets/images/1.webp';
+// Gallery image: DB path se jo file asal me disk par mile wahi URL lo (admin ke andar alag folder ho tab bhi chalega)
+$gMiss = [];
+$gimg = function ($path) use ($site) {
+    $path = trim((string)$path);
+    if (preg_match('~^https?://~i', $path)) return $path;
+    $path = ltrim(str_replace('\\', '/', $path), '/');
+    $name = basename($path);
+    foreach (['admin/' . $path, 'admin/uploads/gallery/' . $name, 'admin/uploads/' . $name, 'admin/assets/img/' . $path,
+              'admin/assets/img/uploads/gallery/' . $name, 'admin/assets/img/uploads/' . $name, $path] as $c) {
+        if ($name !== '' && is_file(__DIR__ . '/' . $c)) return $site . implode('/', array_map('rawurlencode', explode('/', $c)));
+    }
+    return '';
+};
+$g = function ($i) use ($gal, $gimg, $site, &$gMiss) {
+    if (isset($gal[$i]) && trim((string)$gal[$i]['image_path']) !== '') {
+        $u = $gimg($gal[$i]['image_path']);
+        if ($u !== '') return $u;
+        $gMiss[] = $gal[$i]['image_path'];
+    }
+    return $site . 'assets/img/1.webp';   // gallery me image na ho / file na mile to ye static image
+};
 ?>
 <main>
   <!-- HERO -->
@@ -67,11 +87,12 @@ $g = fn($i) => isset($gal[$i]) ? img('', $gal[$i]['image_path']) : 'assets/image
   <!-- WHY CHOOSE -->
   <section class="why">
     <!-- <img class="why-big" src="<?= e($g(0)) ?>" alt="Prefab house by Supreme Industry" loading="lazy"> -->
-    <img class="why-big" src="<?= e($site) ?>assets/img/1.webp" alt="Prefab house by Supreme Industry" loading="lazy">
+    <img class="why-big" src="<?= e($site) ?>assets/img/2.webp" alt="Prefab house by Supreme Industry" loading="lazy">
     <div class="why-r rv">
       <h2 class="h-ico">Why Choose Supreme Industry</h2>
       <p class="lead">Catering our Clients only with the best Solutions</p>
-      <div class="why-imgs"><img src="<?= e($g(1)) ?>" alt="" loading="lazy"><img src="<?= e($g(2)) ?>" alt="" loading="lazy"></div>
+      <div class="why-imgs"><img src="<?= e($g(1)) ?>" alt="<?= e($gal[1]['image_name'] ?? '') ?>" loading="lazy"><img src="<?= e($g(2)) ?>" alt="<?= e($gal[2]['image_name'] ?? '') ?>" loading="lazy"></div>
+      <?php if ($gMiss) echo '<!-- Gallery file disk par nahi mili: ' . e(implode(', ', $gMiss)) . ' -->'; ?>
       <div class="why-pts">
         <div>
           <h3>Unmatched Quality</h3>
