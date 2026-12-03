@@ -42,6 +42,7 @@ banner('About Us', 'About Us');
 </section>
 <?php endforeach; ?>
 
+<?php include __DIR__ . '/includes/founder-certification.php'; ?>
 <?php include __DIR__ . '/includes/fssai.php'; ?>
 
 <section class="wrap stats rv">
