@@ -20,6 +20,7 @@ $navOn = ($pageUrl === 'product-details.php') ? 'products.php' : $pageUrl;
 $nav = ['index.php' => 'Home', 'about.php' => 'About Us', 'products.php' => 'Products', 'blogs.php' => 'blogs' ,'career.php' => 'Career', 'contact-us.php' => 'Contact Us'];
 ?>
 <!DOCTYPE html>
+
 <html lang="en">
 
 <head>
