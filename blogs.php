@@ -10,7 +10,7 @@ $blogs = q("SELECT title, slug, author, image, description, created_at FROM blog
 
 // SEO: meta + page_schemas table se; schema na ho to auto Blog schema
 $posts = [];
-foreach ($blogs as $b) $posts[] = ['@type' => 'BlogPosting', 'headline' => mb_substr($b['title'], 0, 110), 'url' => CANONICAL_BASE . '/blog.php?slug=' . rawurlencode($b['slug'])];
+foreach ($blogs as $b) $posts[] = ['@type' => 'BlogPosting', 'headline' => mb_substr($b['title'], 0, 110), 'url' => CANONICAL_BASE . '/blog/?slug=' . rawurlencode($b['slug'])];
 $seo = ['schema' => page_schema('blogs.php') ?: json_encode(['@context' => 'https://schema.org', '@type' => 'Blog', 'name' => 'Supreme Industry Blog',
         'url' => CANONICAL_BASE . '/blogs.php', 'publisher' => ['@type' => 'Organization', 'name' => 'Supreme Industry', 'url' => CANONICAL_BASE . '/'], 'blogPost' => $posts],
         JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG)];
@@ -27,7 +27,7 @@ banner('Blogs', 'Blogs');
   <?php if (!$blogs): ?><p>No blog posts yet.</p><?php else: ?>
   <div class="bgrid rv">
     <?php foreach ($blogs as $b): $im = bimg($b['image']); ?>
-      <a class="bcard" href="<?= e($site) ?>blog.php?slug=<?= e($b['slug']) ?>">
+      <a class="bcard" href="<?= e($site) ?>blog/?slug=<?= e($b['slug']) ?>">
         <div class="pi"><?php if ($im): ?><img src="<?= e($im) ?>" alt="<?= e($b['title']) ?>" loading="lazy"><?php endif; ?></div>
         <div class="bbody">
           <span class="bmeta"><?= $b['created_at'] ? e(date('d M Y', strtotime($b['created_at']))) : '' ?><?= $b['author'] ? ' · ' . e($b['author']) : '' ?></span>

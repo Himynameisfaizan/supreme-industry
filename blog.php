@@ -6,7 +6,7 @@ $b = $slug !== '' ? q1("SELECT * FROM blogs WHERE slug=? AND status=1 LIMIT 1", 
 if (!$b) http_response_code(404);
 
 if ($b) {
-    $url   = CANONICAL_BASE . '/blog.php?slug=' . rawurlencode($b['slug']);
+    $url   = CANONICAL_BASE . '/blog/?slug=' . rawurlencode($b['slug']);
     $desc  = trim((string)$b['meta_desc']) ?: plain($b['description'], 155);
     $imgAbs = trim((string)$b['image']) !== '' ? CANONICAL_BASE . '/admin/assets/img/' . D_BLOG . rawurlencode(trim($b['image'])) : null;
     $isOrg = in_array(strtolower(trim((string)$b['author'])), ['', 'admin'], true);
@@ -23,7 +23,7 @@ if ($b) {
             ['@type' => 'ListItem', 'position' => 3, 'name' => $b['title'], 'item' => $url]]],
     ]], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
     $seo = ['title' => trim((string)$b['meta_title']) ?: $b['title'] . ' | Supreme Industry', 'desc' => $desc, 'key' => (string)$b['meta_key'],
-            'schema' => clean_schema($b['schema_markup']) ?: $auto, 'path' => 'blog.php?slug=' . rawurlencode($b['slug']), 'image' => $imgAbs];
+            'schema' => clean_schema($b['schema_markup']) ?: $auto, 'path' => 'blog/?slug=' . rawurlencode($b['slug']), 'image' => $imgAbs];
 } else {
     $seo = ['title' => 'Blog not found | Supreme Industry', 'desc' => '', 'key' => '', 'schema' => '', 'path' => 'blogs.php'];
 }
@@ -54,7 +54,7 @@ $su = rawurlencode($canonical); $sn = rawurlencode($title);
     <?php if ($recent): ?>
     <div class="sbox"><h3>Recent Posts</h3>
       <?php foreach ($recent as $r): $ri = bimg($r['image']); ?>
-        <a class="rp" href="<?= e($site) ?>blog.php?slug=<?= e($r['slug']) ?>">
+        <a class="rp" href="<?= e($site) ?>blog/?slug=<?= e($r['slug']) ?>">
           <?php if ($ri): ?><img src="<?= e($ri) ?>" alt="" loading="lazy"><?php endif; ?>
           <span><b><?= e($r['title']) ?></b><small><?= $r['created_at'] ? e(date('d M Y', strtotime($r['created_at']))) : '' ?></small></span>
         </a>

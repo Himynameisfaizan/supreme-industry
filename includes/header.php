@@ -18,7 +18,7 @@ $logo = q1("SELECT logo_path FROM logos WHERE location='header' ORDER BY is_acti
 $fav  = q1("SELECT logo_path FROM logos WHERE location='favicon' ORDER BY is_active DESC, id DESC LIMIT 1");
 $phone = $C['phone'] ?? '+91-8743062634';
 $navOn = ($pageUrl === 'product-details.php') ? 'products.php' : $pageUrl;
-$nav = ['index.php' => 'Home', 'about.php' => 'About Us', 'products.php' => 'Products', 'career.php' => 'Career', 'contact-us.php' => 'Contact Us'];
+$nav = ['index.php' => 'Home', 'about.php' => 'About Us', 'products.php' => 'Products', 'blogs.php' => 'blogs', 'career.php' => 'Career', 'contact-us.php' => 'Contact Us'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
