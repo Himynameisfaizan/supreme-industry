@@ -26,6 +26,7 @@ $nav = ['index.php' => 'Home', 'about.php' => 'About Us', 'products.php' => 'Pro
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <base href="<?= e($site) ?>">
   <title><?= e($seo['title']) ?></title>
   <meta name="description" content="<?= e($seo['desc']) ?>">
   <meta name="keywords" content="<?= e($seo['key']) ?>">
