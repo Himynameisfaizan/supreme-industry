@@ -60,11 +60,11 @@ foreach ($static as $file => $f) {
 
 // 3. Products -> product-details.php?slug=
 foreach (rows("SELECT slug_url FROM products WHERE status = 1 AND slug_url <> '' ORDER BY display_order, id") as $r)
-    put($base . 'product-details.php?slug=' . rawurlencode(trim($r['slug_url'])), '', 'weekly', '0.9');
+    put($base . 'product/' . rawurlencode(trim($r['slug_url'])), '', 'weekly', '0.9');
 
 // 4. Categories -> products.php?cat=
 foreach (rows("SELECT slug_url FROM categories WHERE status = 1 AND slug_url <> '' ORDER BY display_order, id") as $r)
-    put($base . 'products.php?cat=' . rawurlencode(trim($r['slug_url'])), '', 'weekly', '0.6');
+    put($base . 'products/?cat=' . rawurlencode(trim($r['slug_url'])), '', 'weekly', '0.6');
 
 // 5. Blogs -> blog.php?slug=
 foreach (rows("SELECT slug, created_at FROM blogs WHERE status = 1 AND slug <> '' ORDER BY blog_id DESC") as $r)
@@ -72,6 +72,6 @@ foreach (rows("SELECT slug, created_at FROM blogs WHERE status = 1 AND slug <> '
 
 // 6. Custom pages (Our Presence) -> page.php?slug=
 foreach (rows("SELECT slug_url, created_at FROM custom_pages WHERE status = 1 AND slug_url <> '' ORDER BY id DESC") as $r)
-    put($base . 'page.php?slug=' . rawurlencode(trim($r['slug_url'])), lastmod($r['created_at']), 'monthly', '0.7');
+    put($base . 'page/' . rawurlencode(trim($r['slug_url'])), lastmod($r['created_at']), 'monthly', '0.7');
 
 echo "</urlset>\n";
