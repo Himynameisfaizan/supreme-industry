@@ -24,9 +24,9 @@ $mail = $C['email'] ?? 'supremeindustry.in@gmail.com';
       <li><a href="<?= e($site) ?>products.php">Products</a></li><li><a href="<?= e($site) ?>career.php">Career</a></li>
       <li><a href="<?= e($site) ?>contact-us.php">Contact Us</a></li></ul></div>
     <div><h4>Important Links</h4><ul>
-      <li><a href="<?= e($site) ?>sitemap.xml">Sitemap</a></li><li><a href="<?= e($site) ?>privacy-policy.php">Privacy Policy</a></li>
+      <li><a href="<?= e($site) ?>html-sitemap.php">Sitemap</a></li><li><a href="<?= e($site) ?>privacy-policy.php">Privacy Policy</a></li>
       <li><a href="<?= e($site) ?>terms-condition.php">Terms &amp; Conditions</a></li>
-      <li><a href="<?= e($site) ?>refund-policy.php">Refund &amp; Cancellation</a></li><li><a href="<?= e($site) ?>shipping-return.php">Shipping &amp; Delivery</a></li><li><a href="<?= e($site) ?>our-presence.php">Our Presence</a></li></ul></div>
+      <li><a href="<?= e($site) ?>refund-policy.php">Refund &amp; Cancellation</a></li><li><a href="<?= e($site) ?>shipping-return.php">Shipping &amp; Delivery</a></li><li><a href="<?= e($site) ?>location.php">Our Presence</a></li></ul></div>
     <div><h4>Products</h4><ul>
       <?php foreach ($fcats as $c): ?><li><a href="<?= e($site) ?>product-details.php?slug=<?= e($c['slug_url']) ?>"><?= e($c['pro_name']) ?></a></li><?php endforeach; ?></ul></div>
   </div>
