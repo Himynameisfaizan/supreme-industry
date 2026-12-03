@@ -31,8 +31,7 @@ banner('About Us', 'About Us');
       <?php foreach ($socials as $k => $t): if (!empty($C[$k])): ?><a href="<?= e($C[$k]) ?>" target="_blank" rel="noopener" aria-label="<?= e(ucfirst($k)) ?>"><?= $t ?></a><?php endif; endforeach; ?>
     </div>
   </div>
-  <!-- <img src="<?= e(aimg($site . 'admin/', $team['image_url'], 'uploads/')) ?>" alt="<?= e($team['title']) ?>" loading="lazy"> -->
-  <img src="assets/img/our-team/1.webp" alt="<?= e($team['title']) ?>" loading="lazy">
+  <img src="<?= e(aimg($site . 'admin/', $team['image_url'], 'uploads/')) ?>" alt="<?= e($team['title']) ?>" loading="lazy">
 </div></section>
 
 <?php foreach ($secs as $i => $s): $has = trim((string)$s['image_url']) !== ''; ?>

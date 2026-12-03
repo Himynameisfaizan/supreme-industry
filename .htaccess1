@@ -1,0 +1,13 @@
+Options -Indexes
+RewriteEngine On
+# Production: non-www / http  ->  https://www.supremeindustry.in  (localhost par kuch nahi karta)
+RewriteCond %{HTTP_HOST} ^supremeindustry\.in$ [NC,OR]
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP_HOST} ^(www\.)?supremeindustry\.in$ [NC]
+RewriteRule ^(.*)$ https://www.supremeindustry.in/$1 [R=301,L]
+# config / includes / admin helper files direct open nahi hone chahiye
+RewriteRule ^(config|includes)/ - [F,L]
+
+# Custom 404 page (production me domain root par). Localhost subfolder me ho to ye path badlein:
+# ErrorDocument 404 /office_php_project/supreme-industry/404.php
+ErrorDocument 404 /404.php

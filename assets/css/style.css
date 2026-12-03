@@ -251,3 +251,20 @@ h2{font-weight:500;font-size:clamp(22px,2.4vw,28px);line-height:1.25}
 .rp img{width:72px;height:56px;flex:none}.rp b{font-size:13.5px;font-weight:500;line-height:1.35;display:block;transition:color .25s}.rp:hover b{color:var(--amber-d)}.rp small{color:#888;font-size:11.5px}
 @media(max-width:1024px){.bgrid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.bgrid{grid-template-columns:1fr}}
+
+/* policy pages + 404 */
+.pnav{list-style:none}
+.pnav a{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-left:3px solid transparent;font-size:14px;transition:background .25s,color .25s,border-color .25s}
+.pnav a i{font-style:normal;opacity:0;transition:opacity .25s}
+.pnav a:hover,.pnav a.on{background:var(--soft);border-color:var(--amber);color:var(--amber-d)}.pnav a:hover i,.pnav a.on i{opacity:1}
+.policy h2{font-size:21px;font-weight:500;margin:28px 0 8px}.policy h3{font-size:16.5px;font-weight:500;margin:16px 0 6px}
+.policy a{color:var(--amber-d);text-decoration:underline}
+.callout{background:#fff8e6;border-left:4px solid var(--amber);padding:14px 18px;margin:18px 0;font-size:14px}
+.cbox{background:var(--soft);border-left:4px solid var(--amber);padding:20px 24px;margin-top:32px}
+.cbox h3{font-size:17px;font-weight:500;margin-bottom:8px}.cbox p{margin:4px 0;font-size:14px}.cbox a{color:var(--amber-d)}
+.e404{text-align:center;padding:70px 0 30px}
+.e404 .code{font-size:clamp(90px,16vw,170px);font-weight:600;line-height:1;color:#171717;letter-spacing:.04em;animation:up .8s var(--ease) both}.e404 .code span{color:var(--amber)}
+.e404 h1{font-size:clamp(24px,3vw,34px);font-weight:500;margin:10px 0}.e404 p{max-width:620px;margin:0 auto 26px;color:var(--muted)}
+.e-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.btn.dk{background:#171717}.btn.dk:hover{background:#000}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:36px;padding-top:24px;border-top:1px dashed #ccc}
+.chips a{border:1px solid var(--line);padding:9px 18px;font-size:13.5px;transition:background .3s,color .3s,border-color .3s}.chips a:hover{background:var(--amber);border-color:var(--amber);color:#fff}
