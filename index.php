@@ -128,7 +128,7 @@ $g = function ($i) use ($gal, $gimg, $site, &$gMiss) {
   </section>
 
   <?php include __DIR__ . '/includes/founder-certification.php'; ?>
-  <?php include __DIR__ . '/includes/fssai.php'; ?>
+  <!-- <?php include __DIR__ . '/includes/fssai.php'; ?> -->
 
   <!-- TRUST 2: process -->
   <section class="proc rv">

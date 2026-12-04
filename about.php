@@ -43,7 +43,7 @@ banner('About Us', 'About Us');
 <?php endforeach; ?>
 
 <?php include __DIR__ . '/includes/founder-certification.php'; ?>
-<?php include __DIR__ . '/includes/fssai.php'; ?>
+<!-- <?php include __DIR__ . '/includes/fssai.php'; ?> -->
 
 <section class="wrap stats rv">
   <?php foreach ([['Year of Experience', 24, '', 'Delivering the Finest Products'], ['Project Completed', 3, 'K', 'under Targeted Deadlines'], ['Happy Clients', 2.5, 'K', 'Throughout the Globe'], ['Team Members', 50, '', 'Working 24/7 for Clients']] as $s): ?>

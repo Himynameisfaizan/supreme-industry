@@ -47,7 +47,7 @@ if (!defined('FQ_CSS')): define('FQ_CSS', 1); ?>
   <dl class="fq-list">
     <div class="w"><dt>Awarded To</dt><dd><?= e($fq['name']) ?>, <?= e($fq['role']) ?></dd></div>
     <div class="w"><dt>Course</dt><dd><?= e($fq['course']) ?></dd></div>
-    <div><dt>Duration</dt><dd><?= e($fq['duration']) ?></dd></div>
+    <!-- <div><dt>Duration</dt><dd><?= e($fq['duration']) ?></dd></div> -->
     <div><dt>Grade</dt><dd><?= e($fq['grade']) ?></dd></div>
     <div class="w"><dt>Issued By</dt><dd><?= e($fq['institute']) ?></dd></div>
     <div><dt>Certificate No.</dt><dd><?= e($fq['cert_no']) ?></dd></div>
